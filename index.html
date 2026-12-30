@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sapporo 订座" />
+  <meta name="robots" content="noindex" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <meta name="theme-color" content="#231f20" />
+  <title>Sapporo 订座 · Reservas</title>
+  <meta name="claude:search" content="餐厅订座看板：按日期查看、新增和修改订餐，标记客人到店或没到，并按到店和爽约次数自动给客户定级。适合 iPad 触屏，带人数统计、搜索和备份。Restaurant reservation book, booking board and simple customer CRM." />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color-scheme: light;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      line-height: 1.4;
+      padding-bottom: calc(60px + env(safe-area-inset-bottom));
+    }
+
+    /* 顶部栏 */
+    .topbar {
+      background-color: #231f20;
+      color: #ffffff;
+      padding: calc(14px + env(safe-area-inset-top)) 20px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    .topbar-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      display: block;
+      height: 38px;
+      width: auto;
+      flex: none;
+    }
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* 日期控制器 */
+    .date-bar {
+      display: flex;
+      align-items: center;
+      background: #3a3536;
+      border: 1px solid #575152;
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .date-btn {
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .date-btn:active {
+      background: #575152;
+    }
+    .date-input {
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 6px 4px;
+      text-align: center;
+      outline: none;
+    }
+    .today-btn {
+      background: #575152;
+      border: none;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    /* 顶部右侧操作按钮 */
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-crm {
+      background: #3a3536;
+      border: 1px solid #575152;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 11px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .btn-add {
+      background: #f0115a;
+      border: none;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      padding: 11px 18px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(240, 17, 90, 0.35);
+    }
+    .btn-add:active, .btn-crm:active {
+      transform: scale(0.97);
+    }
+
+    /* 存储警告提示 */
+    .storage-warn, #askText { white-space: pre-line; }
+    .storage-warn {
+      display: none;
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    /* 主容器 */
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px 20px;
+    }
+
+    /* 统计卡片网格 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 680px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .stat-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 600;
+    }
+    .stat-val-row {
+      margin-top: 4px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .stat-num {
+      font-size: 28px;
+      font-weight: 900;
+    }
+    .stat-unit {
+      font-size: 12px;
+      color: #64748b;
+    }
+    .c-dark { color: #0f172a; }
+    .c-blue { color: #2563eb; }
+    .c-green { color: #059669; }
+    .c-red { color: #e11d48; }
+
+    /* 筛选与搜索栏 */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .search-input {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 14px;
+      width: 220px;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: #f0115a;
+    }
+
+    /* 订单卡片 */
+    .booking-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+    }
+    .card.arrived {
+      border-color: #6ee7b7;
+      background: #f0fdf4;
+    }
+    .card.noshow {
+      border-color: #fda4af;
+      background: #fff1f2;
+      opacity: 0.85;
+    }
+    .card-left {
+      flex: 1;
+      min-width: 260px;
+    }
+    .card-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .time-badge {
+      font-size: 24px;
+      font-weight: 900;
+      color: #0f172a;
+    }
+    .guests-badge {
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 10px;
+    }
+    .tag {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+    }
+    .tag-pending { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .tag-arrived { background: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+    .tag-noshow { background: #ffe4e6; color: #9f1239; border-color: #fecdd3; }
+
+    .tier-new { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+    .tier-normal { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .tier-vip { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .tier-warn { background: #ffedd5; color: #9a3412; border-color: #fdba74; }
+    .tier-blacklist { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+
+    .guest-info-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+    .guest-name {
+      font-weight: 800;
+      color: #1e293b;
+    }
+    .guest-phone {
+      font-size: 14px;
+      font-weight: 600;
+      color: #2563eb;
+      text-decoration: none;
+    }
+    .note-box {
+      margin-top: 8px;
+      background: #fffbeb;
+      border-left: 4px solid #f59e0b;
+      padding: 8px 12px;
+      border-radius: 0 10px 10px 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #78350f;
+    }
+
+    /* 卡片右侧大按钮 */
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .action-btn {
+      min-height: 48px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      touch-action: manipulation;
+    }
+    .action-btn:active {
+      transform: scale(0.96);
+    }
+    .btn-arrive {
+      background: #059669;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.25);
+    }
+    .btn-noshow {
+      background: #ffe4e6;
+      color: #be123c;
+      border: 1px solid #fda4af;
+    }
+    .btn-undo {
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 13px;
+      padding: 10px 14px;
+    }
+    .btn-icon {
+      background: #f1f5f9;
+      color: #475569;
+      padding: 10px 12px;
+      font-size: 15px;
+    }
+
+    /* 弹窗遮罩 */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background: rgba(15, 23, 42, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      background: #ffffff;
+      border-radius: 22px;
+      width: 100%;
+      max-width: 540px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+    }
+    .modal-box.wide {
+      max-width: 720px;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 16px;
+    }
+    .modal-title {
+      font-size: 19px;
+      font-weight: 900;
+    }
+    .close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: #f1f5f9;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 表单控件 */
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 520px) {
+      .form-row-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+    .form-input, .form-textarea {
+      width: 100%;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 16px;
+      font-family: inherit;
+      outline: none;
+    }
+    .form-input:focus, .form-textarea:focus {
+      border-color: #f0115a;
+    }
+
+    /* 快捷时间与人数按钮 */
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .chip-btn {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .chip-btn:active {
+      background: #fde68a;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .step-val {
+      flex: 1;
+      text-align: center;
+      font-size: 20px;
+      font-weight: 900;
+    }
+
+    .history-alert {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      border: 1px solid;
+      display: none;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
+      margin-top: 10px;
+    }
+
+    /* CRM 列表项 */
+    .crm-rules {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+      font-size: 12px;
+    }
+    .rule-box {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid;
+    }
+    .crm-item {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .empty-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 40px 20px;
+      text-align: center;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部栏 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="32 138 368 69" role="img" aria-label="Sapporo"><path fill="#fff" d="M 121.09 153.51 C 122.59 153.18 124.39 153.02 126.49 153.02 L 128.45 153.02 C 130.96 153.02 133.91 153.51 137.29 154.49 L 137.29 154.65 C 134.46 161.86 132.88 165.46 132.55 165.46 C 128.07 162.84 123.87 161.53 119.95 161.53 L 118.80 161.53 C 117.19 161.53 115.17 162.24 112.74 163.66 L 112.74 163.82 C 118.69 165.21 123.27 167.66 126.49 171.18 C 128.70 173.04 130.83 175.39 132.88 178.22 C 135.27 182.01 136.47 184.14 136.47 184.61 L 125.51 190.99 L 125.34 190.82 L 125.34 189.84 C 125.34 180.95 121.64 173.75 114.21 168.24 L 110.29 165.95 C 108.62 168.13 107.53 170.26 107.02 172.33 L 106.69 172.33 L 106.69 169.38 C 106.69 167.91 106.96 166.38 107.50 164.80 C 105.73 164.12 104.48 163.74 103.74 163.66 L 103.74 163.33 L 105.70 163.16 L 108.00 163.16 C 110.42 159.02 114.79 155.80 121.09 153.51 M 136.15 185.91 L 136.47 185.91 L 136.47 186.08 C 136.47 190.01 134.84 193.99 131.56 198.02 C 128.86 200.21 125.21 201.30 120.60 201.30 L 118.80 201.30 C 115.47 201.30 112.20 200.86 108.98 199.99 L 106.52 187.22 L 106.69 187.22 C 112.63 191.48 117.76 193.61 122.07 193.61 L 123.87 193.61 C 128.07 193.61 131.78 191.64 135 187.71 Z M 153.25 176.91 C 157.12 165.89 162.74 157.76 170.11 152.53 L 170.27 152.53 C 167.54 156.56 166.18 158.80 166.18 159.24 L 170.44 156.78 C 173.08 160.84 175.32 165.54 177.14 170.86 C 179.22 177.43 180.26 184.96 180.26 193.44 L 180.26 193.93 C 180.26 196.50 180.09 198.95 179.77 201.30 L 179.44 201.30 C 178.46 196.58 176.98 191.40 175.02 185.75 L 174.20 183.62 L 174.04 183.62 L 171.91 185.91 C 167.41 182.67 163.26 180.76 159.47 180.19 L 159.47 183.95 C 159.47 186.98 160.23 190.47 161.76 194.43 L 150.96 200.81 C 150.74 200.81 150.63 200.64 150.63 200.32 L 150.47 195.41 C 150.47 190.09 151.12 184.85 152.43 179.70 C 149.79 180.02 147.71 180.51 146.21 181.17 L 146.21 181.00 C 147.96 179.09 150.30 177.73 153.25 176.91 M 163.56 164.14 C 161.16 170.66 159.96 174.70 159.96 176.26 L 160.12 176.26 C 163.07 176.26 167.11 177.13 172.24 178.88 C 170.11 173.53 167.27 168.62 163.73 164.14 Z M 191.22 178.88 C 191.22 170.34 193.46 161.77 197.93 153.18 L 198.26 153.18 C 196.95 158.20 196.30 162.67 196.30 166.60 L 196.30 169.71 C 196.30 179.80 198.97 189.13 204.32 197.70 C 204.32 197.92 200.88 199.12 194.00 201.30 C 192.15 194.70 191.22 188.53 191.22 182.80 Z M 197.44 159.40 C 202.13 155.25 206.55 153.18 210.70 153.18 C 214.16 154.05 216.56 155.42 217.90 157.27 C 219.38 160.25 220.19 162.92 220.36 165.29 L 220.03 165.29 C 218.58 161.80 216.78 160.05 214.63 160.05 L 213.16 160.05 C 210.62 160.05 206.80 162.84 201.70 168.40 C 198.86 163.05 197.44 160.05 197.44 159.40 M 217.90 168.89 C 218.34 167.58 218.66 166.93 218.88 166.93 L 219.05 167.09 L 219.05 167.25 C 219.05 176.23 215.83 182.18 209.39 185.09 C 206.72 186.08 204.70 186.57 203.34 186.57 L 197.44 176.42 L 197.77 176.42 C 200.31 177.84 202.38 178.55 203.99 178.55 L 205.95 178.55 C 210.10 178.55 214.08 175.33 217.90 168.89 M 230.30 178.88 C 230.30 170.34 232.54 161.77 237.01 153.18 L 237.34 153.18 C 236.03 158.20 235.37 162.67 235.37 166.60 L 235.37 169.71 C 235.37 179.80 238.05 189.13 243.39 197.70 C 243.39 197.92 239.96 199.12 233.08 201.30 C 231.23 194.70 230.30 188.53 230.30 182.80 Z M 236.52 159.40 C 241.21 155.25 245.63 153.18 249.77 153.18 C 253.24 154.05 255.64 155.42 256.98 157.27 C 258.45 160.25 259.27 162.92 259.43 165.29 L 259.11 165.29 C 257.66 161.80 255.86 160.05 253.70 160.05 L 252.23 160.05 C 249.69 160.05 245.88 162.84 240.77 168.40 C 237.94 163.05 236.52 160.05 236.52 159.40 M 256.98 168.89 C 257.41 167.58 257.74 166.93 257.96 166.93 L 258.12 167.09 L 258.12 167.25 C 258.12 176.23 254.90 182.18 248.46 185.09 C 245.79 186.08 243.77 186.57 242.41 186.57 L 236.52 176.42 L 236.84 176.42 C 239.38 177.84 241.46 178.55 243.07 178.55 L 245.03 178.55 C 249.18 178.55 253.16 175.33 256.98 168.89 M 278.21 159.24 C 281.95 156.02 285.00 154.16 287.38 153.67 C 283.61 157.33 280.94 160.66 279.36 163.66 C 277.94 167.15 277.23 171.02 277.23 175.28 C 277.23 182.75 280.89 188.15 288.20 191.48 C 289.75 192.13 291.22 192.46 292.62 192.46 L 293.76 192.46 L 293.76 192.79 L 287.54 201.30 L 287.38 201.30 C 280.34 199.25 275.43 196.09 272.65 191.80 C 270.46 188.70 269.38 186.13 269.38 184.11 L 269.38 180.84 C 269.38 172.68 272.32 165.48 278.21 159.24 M 285.25 161.20 C 288.39 155.83 290.13 152.99 290.49 152.69 C 293.90 154.08 297.17 156.37 300.31 159.56 C 304.56 165.05 306.69 169.79 306.69 173.80 L 306.69 174.29 C 306.69 183.27 303.69 190.47 297.69 195.90 C 294.61 198.30 291.93 199.77 289.67 200.32 C 294.14 195.41 296.82 191.43 297.69 188.37 C 298.34 185.94 298.67 183.60 298.67 181.33 L 298.67 178.88 C 298.67 174.68 296.54 170.15 292.29 165.29 C 289.97 163.30 287.79 162.10 285.74 161.69 Z M 316.72 181.17 C 316.72 171.46 319.29 162.02 324.41 152.86 L 324.74 152.86 L 323.27 160.22 L 323.43 160.22 L 331.61 152.86 C 338.95 152.86 343.91 155.20 346.51 159.89 C 347.27 161.36 347.65 163.16 347.65 165.29 C 347.65 168.48 346.89 171.38 345.36 173.96 L 345.53 171.18 L 345.53 170.20 C 345.53 166.63 343.23 164.06 338.65 162.51 C 336.77 161.96 335.13 161.69 333.74 161.69 L 332.43 161.69 C 328.37 161.69 325.15 162.40 322.78 163.82 L 322.61 168.24 L 322.61 173.80 C 325.31 176.75 328.20 178.22 331.29 178.22 C 335.87 178.22 339.96 176.15 343.56 172.00 L 343.89 172.00 L 343.89 172.16 C 343.89 175.71 342.14 179.26 338.65 182.80 C 344.30 185.42 348.50 190.22 351.25 197.21 C 351.17 197.40 348.12 198.76 342.09 201.30 L 341.93 201.13 L 341.93 199.82 C 341.93 194.18 339.91 189.11 335.87 184.61 L 335.71 184.61 C 333.00 185.80 330.71 186.41 328.83 186.41 L 322.78 176.91 C 323.07 182.53 325.09 189.13 328.83 196.71 L 319.01 200.97 C 317.48 195.13 316.72 189.84 316.72 185.09 Z M 370.16 159.24 C 373.89 156.02 376.95 154.16 379.32 153.67 C 375.56 157.33 372.89 160.66 371.30 163.66 C 369.88 167.15 369.18 171.02 369.18 175.28 C 369.18 182.75 372.83 188.15 380.14 191.48 C 381.70 192.13 383.17 192.46 384.56 192.46 L 385.71 192.46 L 385.71 192.79 L 379.49 201.30 L 379.32 201.30 C 372.29 199.25 367.38 196.09 364.59 191.80 C 362.41 188.70 361.32 186.13 361.32 184.11 L 361.32 180.84 C 361.32 172.68 364.27 165.48 370.16 159.24 M 377.20 161.20 C 380.33 155.83 382.08 152.99 382.43 152.69 C 385.84 154.08 389.12 156.37 392.25 159.56 C 396.51 165.05 398.64 169.79 398.64 173.80 L 398.64 174.29 C 398.64 183.27 395.63 190.47 389.63 195.90 C 386.55 198.30 383.88 199.77 381.61 200.32 C 386.09 195.41 388.76 191.43 389.63 188.37 C 390.29 185.94 390.62 183.60 390.62 181.33 L 390.62 178.88 C 390.62 174.68 388.49 170.15 384.23 165.29 C 381.91 163.30 379.73 162.10 377.69 161.69 Z M 377.20 161.20"/><path fill="#f0115a" d="M 58.41 202.01 C 72.04 202.01 83.08 190.96 83.08 177.33 C 83.08 163.70 72.04 152.66 58.41 152.66 C 44.78 152.66 33.73 163.70 33.73 177.33 C 33.73 190.96 44.78 202.01 58.41 202.01"/><path fill="#fff" d="M 87.72 161.90 C 80.66 167.95 73.60 174.01 66.54 180.07 C 61.96 184.00 57.39 187.95 52.80 191.89 C 51.02 193.42 49.24 194.95 47.44 196.46 C 43.80 199.53 40.16 202.59 36.52 205.65 C 35.97 206.12 35.71 206.14 35.34 205.76 C 34.97 205.40 34.99 205.11 35.44 204.70 C 36.57 203.69 37.70 202.69 38.84 201.68 C 40.72 200.02 42.60 198.35 44.48 196.68 C 57.86 184.83 71.22 172.98 84.59 161.13 C 84.92 160.84 85.25 160.55 85.60 160.29 C 86.11 159.91 86.33 159.93 86.78 160.39 C 87.11 160.73 87.41 161.11 87.72 161.46 Z M 87.72 161.90"/><path fill="#fff" d="M 64.83 140.32 C 65.12 140.41 65.42 140.50 65.71 140.59 C 66.36 140.78 66.48 140.96 66.30 141.62 C 65.86 143.26 65.39 144.89 64.94 146.52 C 61.17 160.07 57.41 173.61 53.63 187.15 C 53.53 187.52 53.27 187.89 52.99 188.18 C 52.40 188.77 51.75 189.29 51.02 189.95 C 51.45 188.28 51.85 186.75 52.25 185.22 C 56.04 170.72 59.82 156.22 63.63 141.73 C 63.76 141.23 64.06 140.79 64.28 140.32 Z M 64.83 140.32"/><path fill="#fff" d="M 51.75 193.84 C 51.55 194.56 51.35 195.27 51.14 195.98 C 50.30 198.87 49.46 201.75 48.62 204.64 C 48.51 205.01 48.38 205.34 47.90 205.32 C 47.34 205.29 47.09 205 47.23 204.45 C 47.69 202.67 48.18 200.90 48.65 199.12 C 48.87 198.29 49.08 197.46 49.26 196.63 C 49.40 195.99 49.59 195.45 50.21 195.06 C 50.74 194.72 51.18 194.21 51.65 193.78 C 51.69 193.80 51.72 193.82 51.75 193.84"/></svg>
+        <div>
+          <div class="brand-title">订座 Reservas</div>
+          <div class="brand-sub" id="syncState">正在连接… Conectando…</div>
+        </div>
+      </div>
+
+      <div class="date-bar">
+        <button class="date-btn" onclick="changeDate(-1)">◀</button>
+        <input type="date" id="datePicker" class="date-input" onchange="renderBookings()" />
+        <button class="date-btn" onclick="changeDate(1)">▶</button>
+        <button class="today-btn" onclick="goToday()">今天 Hoy</button>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn-crm" onclick="openCrmModal()">⭐ 客户库 Clientes</button>
+        <button class="btn-add" onclick="openAddModal()">+ 新增订餐 Nueva reserva</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="noJsWarn" class="storage-warn" style="display:block; font-size:16px;">⛔ 当前是“文件预览”模式，按钮无法使用。请用 Safari 打开网址。
+Esto es solo una vista previa: abre la dirección web en Safari.</div>
+    <div id="storageWarn" class="storage-warn">
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">当日总人数 (Total del día)</div>
+        <div class="stat-val-row">
+          <span id="statTotalGuests" class="stat-num c-dark">0</span>
+          <span class="stat-unit">人 pers. (不含没到 / sin no-shows)</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">待到店 (Pendientes)</div>
+        <div class="stat-val-row">
+          <span id="statPendingGuests" class="stat-num c-blue">0</span>
+          <span id="statPendingCount" class="stat-unit">人 pers. / 0 桌 mesas</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已到店 (Llegaron)</div>
+        <div class="stat-val-row">
+          <span id="statArrivedGuests" class="stat-num c-green">0</span>
+          <span id="statArrivedCount" class="stat-unit">人 pers. / 0 桌 mesas</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">没到 (No vinieron)</div>
+        <div class="stat-val-row">
+          <span id="statNoShowCount" class="stat-num c-red">0</span>
+          <span class="stat-unit">单 reservas</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 筛选与搜索 -->
+    <div class="filter-bar">
+      <div class="filter-tabs">
+        <button class="tab-btn active" id="filter-all" onclick="setFilter('all')">全部 Todas</button>
+        <button class="tab-btn" id="filter-pending" onclick="setFilter('pending')">⏳ 待到店 Pendientes</button>
+        <button class="tab-btn" id="filter-arrived" onclick="setFilter('arrived')">✅ 已到店 Llegaron</button>
+        <button class="tab-btn" id="filter-noshow" onclick="setFilter('noshow')">❌ 没到 No vinieron</button>
+      </div>
+      <input type="text" id="searchInput" class="search-input" oninput="renderBookings()" placeholder="🔍 姓名/电话 · Nombre/teléfono" />
+    </div>
+
+    <!-- 订单列表 -->
+    <div id="bookingList" class="booking-list"></div>
+  </div>
+
+  <!-- 新增/编辑订餐弹窗 -->
+  <div id="bookingModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div id="modalTitle" class="modal-title">新增订餐 · Nueva reserva</div>
+        <button class="close-btn" onclick="closeAddModal()">✕</button>
+      </div>
+
+      <form onsubmit="saveBooking(event)">
+        <input type="hidden" id="editBookingId" />
+
+        <div class="form-row-2">
+          <div>
+            <label class="form-label">日期 (Fecha)</label>
+            <input type="date" id="formDate" class="form-input" required />
+          </div>
+          <div>
+            <label class="form-label">时间 (Hora)</label>
+            <input type="time" id="formTime" class="form-input" value="20:30" required />
+            <div class="quick-chips">
+              <button type="button" class="chip-btn" onclick="setTime('13:30')">13:30</button>
+              <button type="button" class="chip-btn" onclick="setTime('14:00')">14:00</button>
+              <button type="button" class="chip-btn" onclick="setTime('20:30')">20:30</button>
+              <button type="button" class="chip-btn" onclick="setTime('21:00')">21:00</button>
+              <button type="button" class="chip-btn" onclick="setTime('21:30')">21:30</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="form-label">订餐人数 (Personas) *</label>
+            <div class="stepper">
+              <button type="button" class="step-btn" onclick="adjustGuests(-1)">-</button>
+              <input type="number" id="formGuests" class="form-input step-val" min="1" max="80" value="2" required />
+              <button type="button" class="step-btn" onclick="adjustGuests(1)">+</button>
+            </div>
+            <div class="quick-chips">
+              <button type="button" class="chip-btn" onclick="setGuests(2)">2</button>
+              <button type="button" class="chip-btn" onclick="setGuests(4)">4</button>
+              <button type="button" class="chip-btn" onclick="setGuests(6)">6</button>
+              <button type="button" class="chip-btn" onclick="setGuests(8)">8</button>
+              <button type="button" class="chip-btn" onclick="setGuests(10)">10</button>
+            </div>
+          </div>
+          <div>
+            <label class="form-label">客人姓名 (Nombre) *</label>
+            <input type="text" id="formName" class="form-input" oninput="checkCustomerHistory()" placeholder="例如 Ej.: Carlos / 陈先生" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">联系电话 (Teléfono) / WhatsApp</label>
+          <input type="tel" id="formPhone" class="form-input" oninput="checkCustomerHistory()" placeholder="例如 Ej.: 612345678" />
+        </div>
+
+        <div id="customerHistoryBanner" class="history-alert"></div>
+
+        <div class="form-group">
+          <label class="form-label">特殊要求 / 忌口备注 (Peticiones / alergias)</label>
+          <textarea id="formNotes" class="form-textarea" rows="3" placeholder="例如：婴儿椅、花生过敏、靠窗、生日...&#10;Ej.: trona, alergia a cacahuetes, ventana, cumpleaños..."></textarea>
+          <div class="quick-chips">
+            <button type="button" class="chip-btn" onclick="appendNote('需要婴儿椅 (Trona)')">+ 婴儿椅 Trona</button>
+            <button type="button" class="chip-btn" onclick="appendNote('食物过敏 (Alergia)')">+ 食物过敏 Alergia</button>
+            <button type="button" class="chip-btn" onclick="appendNote('生日庆祝 (Cumpleaños)')">+ 生日 Cumpleaños</button>
+            <button type="button" class="chip-btn" onclick="appendNote('需要安静位置 (Sitio tranquilo)')">+ 安静位 Sitio tranquilo</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="action-btn btn-undo" onclick="closeAddModal()">取消 Cancelar</button>
+          <button type="submit" class="action-btn" style="background:#f0115a; color:#ffffff;">保存订餐 Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 客户定级库弹窗 -->
+  <div id="crmModal" class="modal-backdrop">
+    <div class="modal-box wide">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">⭐ 客户定级库 · Clientes</div>
+          <div style="font-size:12px; color:#64748b;">点“到店”或“没到”会自动定级，也可手动锁定<br/>El nivel cambia solo al marcar “Llegó” o “No vino”; también se puede fijar a mano</div>
+        </div>
+        <button class="close-btn" onclick="closeCrmModal()">✕</button>
+      </div>
+
+      <div class="crm-rules">
+        <div class="rule-box tier-vip"><strong>⭐ VIP：</strong>到店 ≥3 次且从未没到<br/>≥3 visitas y 0 no-shows</div>
+        <div class="rule-box tier-normal"><strong>🟢 正常 Normal：</strong>没有“没到”记录<br/>Sin no-shows</div>
+        <div class="rule-box tier-warn"><strong>⚠️ 预警 Aviso：</strong>没到 1 次<br/>1 no-show</div>
+        <div class="rule-box tier-blacklist"><strong>🚫 高风险 Riesgo：</strong>没到 ≥2 次<br/>≥2 no-shows</div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:12px;">
+        <input type="text" id="crmSearchInput" class="search-input" oninput="renderCrmList()" placeholder="🔍 姓名/电话 · Nombre/teléfono" />
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="chip-btn" onclick="exportData()">📤 导出备份 Exportar</button>
+          <button type="button" class="chip-btn" onclick="document.getElementById('importFileInput').click()">📥 导入备份 Importar</button>
+          <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" onchange="importData(event)" />
+          <button type="button" class="chip-btn" style="background:#ffe4e6; color:#9f1239; border-color:#fda4af;" onclick="clearDemoData()">🗑️ 清空全部数据 Borrar todo</button>
+        </div>
+      </div>
+
+      <div id="crmList" style="max-height:360px; overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- 页内提示框（代替系统弹窗） -->
+  <div id="askModal" class="modal-backdrop" style="z-index:60;">
+    <div class="modal-box" style="max-width:420px;">
+      <div id="askText" style="font-size:17px; font-weight:700; margin-bottom:16px;"></div>
+      <div class="modal-footer">
+        <button type="button" id="askNo" class="action-btn btn-undo">取消 Cancelar</button>
+        <button type="button" id="askYes" class="action-btn" style="background:#f0115a; color:#ffffff;">确定 Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 独立网站版：数据保存在这台设备的浏览器里，不需要登录任何账号
+    (function () {
+      const PRE = 'sapporo2/';
+      try { localStorage.setItem('sapporo2test', '1'); localStorage.removeItem('sapporo2test'); }
+      catch (e) { window.claude = { use: async () => null }; return; }
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      const subs = {};
+      function emit(kind) {
+        const docs = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k.startsWith(PRE + kind + '/')) continue;
+          try { const v = JSON.parse(localStorage.getItem(k)); docs.push({ id: k.split('/')[2], data: () => v }); } catch (e) {}
+        }
+        (subs[kind] || []).forEach(f => f({ docs, metadata: { fromCache: false } }));
+      }
+      const db = {
+        doc: path => ({
+          set: async v => { localStorage.setItem(PRE + path, JSON.stringify(v)); emit(path.split('/')[0]); },
+          delete: async () => { localStorage.removeItem(PRE + path); emit(path.split('/')[0]); }
+        }),
+        collection: kind => ({ onSnapshot: f => { (subs[kind] = subs[kind] || []).push(f); setTimeout(() => emit(kind), 0); } })
+      };
+      window.addEventListener('storage', () => Object.keys(subs).forEach(emit));
+      const downloads = {
+        save: async ({ filename, data }) => {
+          const file = new File([data], filename, { type: 'application/json' });
+          if (navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] });
+          const url = URL.createObjectURL(file);
+          const a = document.createElement('a');
+          a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }
+      };
+      window.claude = { use: async n => n === 'db' ? db : n === 'downloads' ? downloads : null };
+    })();
+  </script>
+  <script>
+    let currentFilter = 'all';
+    // ---------- 数据：每条订餐、每位客户各存为一个在线文档 ----------
+    let db = null;
+    const cache = { bookings: {}, customers: {} };   // 文档路径 -> 数据
+    const server = { bookings: {}, customers: {} };
+    const loaded = { bookings: false, customers: false };
+    const pending = {};      // 尚未确认保存的改动；null 表示删除
+    const queue = [];
+    let active = 0, failed = false;
+
+    const clone = o => JSON.parse(JSON.stringify(o));
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    // 文档编号只能用简单字符，所以把任意文字转成固定长度的编号
+    function docId(text) {
+      let a = 0xdeadbeef, b = 0x41c6ce57;
+      for (const ch of String(text)) {
+        const c = ch.codePointAt(0);
+        a = Math.imul(a ^ c, 2654435761);
+        b = Math.imul(b ^ c, 1597334677);
+      }
+      a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+      b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+      return 'd' + (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0');
+    }
+
+    function setSync(text) { document.getElementById('syncState').textContent = text; }
+    function warn(text) {
+      const el = document.getElementById('storageWarn');
+      el.textContent = text || '';
+      el.style.display = text ? 'block' : 'none';
+    }
+
+    function rebuild(kind) {
+      const m = { ...server[kind] };
+      Object.keys(pending).forEach(p => {
+        if (!p.startsWith(kind + '/')) return;
+        if (pending[p] === null) delete m[p]; else m[p] = pending[p];
+      });
+      cache[kind] = m;
+    }
+
+    function refresh() {
+      renderBookings();
+      const list = document.getElementById('crmList');
+      if (document.getElementById('crmModal').classList.contains('open') && !list.contains(document.activeElement)) renderCrmList();
+    }
+
+    function isReady() { return loaded.bookings && loaded.customers; }
+    function canWrite() {
+      if (isReady()) return true;
+      warn('⚠️ 数据还没有准备好，请稍等几秒再试。\nLos datos aún no están listos. Espera unos segundos.');
+      say('数据还没有准备好，请稍等几秒再试。\nLos datos aún no están listos. Espera unos segundos.');
+      return false;
+    }
+
+    function put(path, value) {
+      pending[path] = value;
+      if (!queue.includes(path)) queue.push(path);
+      if (failed) { failed = false; warn(''); }
+      setSync('正在保存… Guardando…');
+      pump();
+    }
+
+    const running = {};
+    function pump() {
+      while (active < 4) {
+        const i = queue.findIndex(p => !running[p]);
+        if (i === -1) return;
+        const path = queue.splice(i, 1)[0];
+        running[path] = true; active++;
+        writeOne(path).finally(() => {
+          delete running[path]; active--;
+          if (!Object.keys(pending).length) setSync(failed ? '⚠️ 有改动未保存 Sin guardar' : '✓ 已保存 Guardado');
+          pump();
+        });
+      }
+    }
+
+    async function writeOne(path) {
+      const value = pending[path];
+      const kind = path.split('/')[0];
+      for (let attempt = 0; ; attempt++) {
+        try {
+          if (value === null) await db.doc(path).delete();
+          else await db.doc(path).set(value);
+          if (value === null) delete server[kind][path]; else server[kind][path] = value;
+          if (pending[path] === value) delete pending[path];
+          return;
+        } catch (e) {
+          const code = e && e.code;
+          if ((code === 'unavailable' || code === 'resource_exhausted') && attempt < 4) {
+            await sleep(800 * (attempt + 1) + Math.random() * 400);
+            continue;
+          }
+          if (pending[path] === value) delete pending[path];
+          failed = true;
+          rebuild(kind);
+          refresh();
+          warn('⚠️ 刚才有一项改动没有保存成功，已恢复原样。请重新操作一次。\nUn cambio no se ha guardado y se ha deshecho. Inténtalo de nuevo.');
+          return;
+        }
+      }
+    }
+
+    function saveKind(kind, items, keyOf) {
+      const next = {};
+      items.forEach(x => { next[kind + '/' + docId(keyOf(x))] = clone(x); });
+      const before = cache[kind];
+      cache[kind] = next;
+      Object.keys(next).forEach(p => {
+        if (JSON.stringify(before[p]) !== JSON.stringify(next[p])) put(p, next[p]);
+      });
+      Object.keys(before).forEach(p => { if (!next[p]) put(p, null); });
+    }
+
+    async function connect() {
+      const timer = setTimeout(() => {
+        if (!isReady()) { setSync('未连接 Sin conexión'); warn('⚠️ 暂时连不上在线数据。请检查网络，并确认已登录 Claude 账号。\nNo se puede conectar con los datos. Revisa la red y que la sesión de Claude esté iniciada.'); }
+      }, 10000);
+      db = window.claude && window.claude.use ? await window.claude.use('db') : null;
+      if (!db) {
+        clearTimeout(timer);
+        setSync('未连接 Sin conexión');
+        warn('⚠️ 浏览器不允许保存数据，请关闭“无痕浏览”后重新打开。\nEl navegador no permite guardar datos. Sal de la navegación privada y vuelve a abrir la página.');
+        return;
+      }
+      ['bookings', 'customers'].forEach(kind => {
+        db.collection(kind).onSnapshot(snap => {
+          const m = {};
+          snap.docs.forEach(d => { m[kind + '/' + d.id] = d.data(); });
+          server[kind] = m;
+          rebuild(kind);
+          if (!snap.metadata.fromCache && !loaded[kind]) {
+            loaded[kind] = true;
+            if (isReady()) { clearTimeout(timer); warn(''); setSync('✓ 自动保存在本机 · Guardado en este iPad'); }
+          }
+          refresh();
+        }, () => {
+          clearTimeout(timer);
+          loaded[kind] = false;
+          setSync('连接已断开 Conexión perdida');
+          warn('⚠️ 与在线数据的连接断开了，请重新打开这个页面。\nSe ha perdido la conexión con los datos. Vuelve a abrir esta página.');
+        });
+      });
+    }
+
+    // ---------- 页内提示框 ----------
+    let askDone = null;
+    function ask(text, onlyOk) {
+      if (askDone) askDone(false);
+      document.getElementById('askText').textContent = text;
+      document.getElementById('askNo').style.display = onlyOk ? 'none' : '';
+      document.getElementById('askModal').classList.add('open');
+      return new Promise(resolve => {
+        askDone = v => { askDone = null; document.getElementById('askModal').classList.remove('open'); resolve(v); };
+      });
+    }
+    function say(text) { return ask(text, true); }
+    document.getElementById('askYes').addEventListener('click', () => askDone && askDone(true));
+    document.getElementById('askNo').addEventListener('click', () => askDone && askDone(false));
+
+    function getTodayStr() {
+      const d = new Date();
+      const offset = d.getTimezoneOffset();
+      const local = new Date(d.getTime() - (offset * 60 * 1000));
+      return local.toISOString().split('T')[0];
+    }
+
+    function getBookings() { return Object.values(cache.bookings).map(clone); }
+    function saveBookings(list) { saveKind('bookings', list, b => b.id); }
+    function getCustomers() {
+      const map = {};
+      Object.values(cache.customers).forEach(c => {
+        map[c.key] = { ...clone(c), arrivedCount: Number(c.arrivedCount) || 0, noShowCount: Number(c.noShowCount) || 0 };
+      });
+      return map;
+    }
+    function saveCustomers(map) {
+      saveKind('customers', Object.entries(map).map(([key, c]) => ({ ...c, key })), c => c.key);
+    }
+
+    function getCustomerKey(phone, name) {
+      const cleanPhone = (phone || '').replace(/\s+/g, '');
+      if (cleanPhone.length >= 6) return cleanPhone;
+      return 'name_' + (name || '').trim().toLowerCase();
+    }
+
+    function computeCustomerTier(cust) {
+      if (!cust) {
+        return { label: '🆕 新客 Nuevo', cls: 'tier-new' };
+      }
+      const tier = cust.manualTier && cust.manualTier !== 'auto' ? cust.manualTier : null;
+      if (tier === 'blacklist' || (!tier && cust.noShowCount >= 2)) {
+        return { label: `🚫 高风险 Riesgo (没到 No-show: ${cust.noShowCount})`, cls: 'tier-blacklist' };
+      }
+      if (tier === 'warn' || (!tier && cust.noShowCount === 1)) {
+        return { label: `⚠️ 预警 Aviso (没到 No-show: ${cust.noShowCount})`, cls: 'tier-warn' };
+      }
+      if (tier === 'vip' || (!tier && cust.arrivedCount >= 3 && cust.noShowCount === 0)) {
+        return { label: `⭐ VIP (到店 Visitas: ${cust.arrivedCount})`, cls: 'tier-vip' };
+      }
+      return { label: `🟢 正常 Normal (到店 Visitas: ${cust.arrivedCount})`, cls: 'tier-normal' };
+    }
+
+    function goToday() {
+      document.getElementById('datePicker').value = getTodayStr();
+      renderBookings();
+    }
+
+    function changeDate(delta) {
+      const picker = document.getElementById('datePicker');
+      // 全程按 UTC 计算，避免夏令时/冬令时切换日卡住或跳天
+      const d = new Date((picker.value || getTodayStr()) + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() + delta);
+      picker.value = d.toISOString().split('T')[0];
+      renderBookings();
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      ['all', 'pending', 'arrived', 'noshow'].forEach(k => {
+        const el = document.getElementById('filter-' + k);
+        if (k === f) el.classList.add('active');
+        else el.classList.remove('active');
+      });
+      renderBookings();
+    }
+
+    function renderBookings() {
+      const selectedDate = document.getElementById('datePicker').value;
+      const search = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const allBookings = getBookings();
+      const customers = getCustomers();
+
+      const dayBookings = allBookings
+        .filter(b => b.date === selectedDate)
+        .sort((a, b) => String(a.time).localeCompare(String(b.time)));
+
+      let pendingGuests = 0, pendingCount = 0;
+      let arrivedGuests = 0, arrivedCount = 0;
+      let noShowCount = 0;
+
+      dayBookings.forEach(b => {
+        const g = parseInt(b.guests, 10) || 0;
+        if (b.status === 'pending') { pendingGuests += g; pendingCount++; }
+        else if (b.status === 'arrived') { arrivedGuests += g; arrivedCount++; }
+        else if (b.status === 'noshow') { noShowCount++; }
+      });
+
+      document.getElementById('statTotalGuests').textContent = pendingGuests + arrivedGuests;
+      document.getElementById('statPendingGuests').textContent = pendingGuests;
+      document.getElementById('statPendingCount').textContent = `人 pers. / ${pendingCount} 桌 mesas`;
+      document.getElementById('statArrivedGuests').textContent = arrivedGuests;
+      document.getElementById('statArrivedCount').textContent = `人 pers. / ${arrivedCount} 桌 mesas`;
+      document.getElementById('statNoShowCount').textContent = noShowCount;
+
+      const visible = dayBookings.filter(b => {
+        if (currentFilter !== 'all' && b.status !== currentFilter) return false;
+        if (search) {
+          const m1 = (b.name || '').toLowerCase().includes(search);
+          const m2 = (b.phone || '').toLowerCase().includes(search);
+          if (!m1 && !m2) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById('bookingList');
+      if (visible.length === 0) {
+        container.innerHTML = `
+          <div class="empty-box">
+            <div style="font-size:32px; margin-bottom:6px;">📋</div>
+            <div style="font-weight:800; font-size:16px; color:#1e293b;">暂无订餐记录 · No hay reservas</div>
+            <div style="font-size:13px; margin-top:4px;">点右上角“+ 新增订餐”录入 · Pulsa “+ Nueva reserva” para añadir una</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = visible.map(b => {
+        const cKey = getCustomerKey(b.phone, b.name);
+        const tierInfo = computeCustomerTier(customers[cKey]);
+
+        let cardCls = 'card';
+        let statusHtml = '<span class="tag tag-pending">⏳ 待到店 Pendiente</span>';
+        if (b.status === 'arrived') {
+          cardCls = 'card arrived';
+          statusHtml = '<span class="tag tag-arrived">✅ 已到店 Llegó</span>';
+        } else if (b.status === 'noshow') {
+          cardCls = 'card noshow';
+          statusHtml = '<span class="tag tag-noshow">❌ 没到 No vino</span>';
+        }
+
+        const hasNotes = b.notes && b.notes.trim().length > 0;
+
+        return `
+          <div class="${cardCls}">
+            <div class="card-left">
+              <div class="card-top-row">
+                <span class="time-badge">${escapeHtml(b.time)}</span>
+                <span class="guests-badge">👥 ${escapeHtml(b.guests)} 人 pers.</span>
+                ${statusHtml}
+                <span class="tag ${tierInfo.cls}">${tierInfo.label}</span>
+              </div>
+              <div class="guest-info-row">
+                <span class="guest-name">${escapeHtml(b.name)}</span>
+                ${b.phone ? `<a href="tel:${escapeHtml(b.phone)}" class="guest-phone">📞 ${escapeHtml(b.phone)}</a>` : '<span style="font-size:12px; color:#94a3b8;">未留电话 Sin teléfono</span>'}
+              </div>
+              ${hasNotes ? `<div class="note-box">⚠️ 特殊要求 Peticiones: ${escapeHtml(b.notes)}</div>` : ''}
+            </div>
+
+            <div class="card-actions">
+              ${b.status !== 'arrived'
+                ? `<button class="action-btn btn-arrive" data-id="${escapeHtml(b.id)}" onclick="markStatus(this.dataset.id, 'arrived')">✅ 到店 Llegó</button>`
+                : `<button class="action-btn btn-undo" data-id="${escapeHtml(b.id)}" onclick="markStatus(this.dataset.id, 'pending')">撤回到店 Deshacer</button>`
+              }
+              ${b.status !== 'noshow'
+                ? `<button class="action-btn btn-noshow" data-id="${escapeHtml(b.id)}" onclick="markStatus(this.dataset.id, 'noshow')">❌ 没到 No vino</button>`
+                : `<button class="action-btn btn-undo" data-id="${escapeHtml(b.id)}" onclick="markStatus(this.dataset.id, 'pending')">撤回没到 Deshacer</button>`
+              }
+              <button class="action-btn btn-icon" data-id="${escapeHtml(b.id)}" onclick="editBooking(this.dataset.id)" title="修改 Editar">✏️</button>
+              <button class="action-btn btn-icon" data-id="${escapeHtml(b.id)}" onclick="deleteBooking(this.dataset.id)" title="删除 Eliminar">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function markStatus(bookingId, newStatus) {
+      if (!canWrite()) return;
+      const bookings = getBookings();
+      const idx = bookings.findIndex(b => b.id === bookingId);
+      if (idx === -1) return;
+
+      const booking = bookings[idx];
+      const oldStatus = booking.status;
+      if (oldStatus === newStatus) return;
+
+      const customers = getCustomers();
+      const cKey = getCustomerKey(booking.phone, booking.name);
+      if (!customers[cKey]) {
+        customers[cKey] = {
+          key: cKey,
+          name: booking.name,
+          phone: booking.phone || '',
+          arrivedCount: 0,
+          noShowCount: 0,
+          manualTier: 'auto'
+        };
+      }
+
+      if (oldStatus === 'arrived') customers[cKey].arrivedCount = Math.max(0, customers[cKey].arrivedCount - 1);
+      else if (oldStatus === 'noshow') customers[cKey].noShowCount = Math.max(0, customers[cKey].noShowCount - 1);
+
+      if (newStatus === 'arrived') customers[cKey].arrivedCount += 1;
+      else if (newStatus === 'noshow') customers[cKey].noShowCount += 1;
+
+      booking.status = newStatus;
+      saveBookings(bookings);
+      saveCustomers(customers);
+      renderBookings();
+    }
+
+    function openAddModal() {
+      document.getElementById('editBookingId').value = '';
+      document.getElementById('modalTitle').textContent = '新增订餐 · Nueva reserva';
+      document.getElementById('formDate').value = document.getElementById('datePicker').value || getTodayStr();
+      document.getElementById('formTime').value = '20:30';
+      document.getElementById('formGuests').value = 2;
+      document.getElementById('formName').value = '';
+      document.getElementById('formPhone').value = '';
+      document.getElementById('formNotes').value = '';
+      document.getElementById('customerHistoryBanner').style.display = 'none';
+      document.getElementById('bookingModal').classList.add('open');
+    }
+
+    function editBooking(id) {
+      const b = getBookings().find(item => item.id === id);
+      if (!b) return;
+      document.getElementById('editBookingId').value = b.id;
+      document.getElementById('modalTitle').textContent = '修改订餐 · Editar reserva';
+      document.getElementById('formDate').value = b.date;
+      document.getElementById('formTime').value = b.time;
+      document.getElementById('formGuests').value = b.guests;
+      document.getElementById('formName').value = b.name;
+      document.getElementById('formPhone').value = b.phone || '';
+      document.getElementById('formNotes').value = b.notes || '';
+      checkCustomerHistory();
+      document.getElementById('bookingModal').classList.add('open');
+    }
+
+    function closeAddModal() {
+      document.getElementById('bookingModal').classList.remove('open');
+    }
+
+    function setTime(t) {
+      document.getElementById('formTime').value = t;
+    }
+
+    function setGuests(n) {
+      document.getElementById('formGuests').value = n;
+    }
+
+    function adjustGuests(delta) {
+      const input = document.getElementById('formGuests');
+      let val = parseInt(input.value, 10) || 2;
+      input.value = Math.max(1, Math.min(80, val + delta));
+    }
+
+    function appendNote(text) {
+      const ta = document.getElementById('formNotes');
+      const cur = ta.value.trim();
+      if (!cur) ta.value = text;
+      else if (!cur.includes(text)) ta.value = cur + '；' + text;
+    }
+
+    function checkCustomerHistory() {
+      const name = document.getElementById('formName').value.trim();
+      const phone = document.getElementById('formPhone').value.trim();
+      const banner = document.getElementById('customerHistoryBanner');
+      const customers = getCustomers();
+
+      let matched = null;
+      const cleanPhone = phone.replace(/\s+/g, '');
+      if (cleanPhone.length >= 6 && customers[cleanPhone]) matched = customers[cleanPhone];
+      else if (name.length >= 2) matched = Object.values(customers).find(c => c.name.toLowerCase() === name.toLowerCase());
+
+      if (!matched) {
+        banner.style.display = 'none';
+        return;
+      }
+
+      const tier = computeCustomerTier(matched);
+      banner.className = 'history-alert ' + tier.cls;
+      banner.style.display = 'block';
+      banner.innerHTML = `<strong>老客 Cliente conocido: ${escapeHtml(matched.name)} — ${tier.label}</strong><br/>到店 Visitas: ${matched.arrivedCount} ｜ 没到 No-shows: ${matched.noShowCount}`;
+    }
+
+    function saveBooking(e) {
+      e.preventDefault();
+      if (!canWrite()) return;
+      const id = document.getElementById('editBookingId').value;
+      const date = document.getElementById('formDate').value;
+      const time = document.getElementById('formTime').value;
+      const guests = parseInt(document.getElementById('formGuests').value, 10) || 2;
+      const name = document.getElementById('formName').value.trim();
+      const phone = document.getElementById('formPhone').value.trim();
+      const notes = document.getElementById('formNotes').value.trim();
+
+      const bookings = getBookings();
+      if (id) {
+        const idx = bookings.findIndex(b => b.id === id);
+        if (idx !== -1) bookings[idx] = { ...bookings[idx], date, time, guests, name, phone, notes };
+      } else {
+        bookings.push({ id: 'b_' + Date.now(), date, time, guests, name, phone, notes, status: 'pending' });
+      }
+
+      const customers = getCustomers();
+      const cKey = getCustomerKey(phone, name);
+      if (!customers[cKey]) {
+        customers[cKey] = { key: cKey, name, phone, arrivedCount: 0, noShowCount: 0, manualTier: 'auto' };
+      } else if (phone) {
+        customers[cKey].phone = phone;
+      }
+
+      saveBookings(bookings);
+      saveCustomers(customers);
+      document.getElementById('datePicker').value = date;
+      closeAddModal();
+      renderBookings();
+    }
+
+    async function deleteBooking(id) {
+      if (!canWrite()) return;
+      if (!await ask('确定删除这条订餐记录吗？\n¿Eliminar esta reserva?')) return;
+      saveBookings(getBookings().filter(b => b.id !== id));
+      renderBookings();
+    }
+
+    function openCrmModal() {
+      renderCrmList();
+      document.getElementById('crmModal').classList.add('open');
+    }
+
+    function closeCrmModal() {
+      document.getElementById('crmModal').classList.remove('open');
+    }
+
+    function updateCustomerManualTier(cKey, newTier) {
+      if (!canWrite()) return;
+      const customers = getCustomers();
+      if (customers[cKey]) {
+        customers[cKey].manualTier = newTier;
+        saveCustomers(customers);
+        renderCrmList();
+        renderBookings();
+      }
+    }
+
+    function renderCrmList() {
+      const search = (document.getElementById('crmSearchInput').value || '').trim().toLowerCase();
+      const customers = Object.values(getCustomers())
+        .filter(c => !search || (c.name || '').toLowerCase().includes(search) || (c.phone || '').toLowerCase().includes(search))
+        .sort((a, b) => (b.noShowCount - a.noShowCount) || (b.arrivedCount - a.arrivedCount));
+
+      const container = document.getElementById('crmList');
+      if (customers.length === 0) {
+        container.innerHTML = '<div style="text-align:center; color:#94a3b8; padding:24px;">暂无客户档案 · No hay clientes</div>';
+        return;
+      }
+
+      container.innerHTML = customers.map(c => {
+        const tier = computeCustomerTier(c);
+        return `
+          <div class="crm-item">
+            <div>
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                <strong style="font-size:15px;">${escapeHtml(c.name)}</strong>
+                <span style="font-size:12px; color:#64748b;">${c.phone ? '📞 ' + escapeHtml(c.phone) : '无电话 Sin teléfono'}</span>
+                <span class="tag ${tier.cls}">${tier.label}</span>
+              </div>
+              <div style="font-size:12px; color:#475569; margin-top:4px;">
+                到店 Visitas: <strong style="color:#059669;">${c.arrivedCount}</strong> ｜ 没到 No-shows: <strong style="color:#e11d48;">${c.noShowCount}</strong>
+              </div>
+            </div>
+            <div>
+              <select data-key="${escapeHtml(c.key)}" onchange="updateCustomerManualTier(this.dataset.key, this.value)" style="padding:6px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:13px; font-weight:700;">
+                <option value="auto" ${c.manualTier === 'auto' ? 'selected' : ''}>自动 Automático</option>
+                <option value="vip" ${c.manualTier === 'vip' ? 'selected' : ''}>⭐ 锁定 Fijar VIP</option>
+                <option value="normal" ${c.manualTier === 'normal' ? 'selected' : ''}>🟢 锁定正常 Fijar normal</option>
+                <option value="warn" ${c.manualTier === 'warn' ? 'selected' : ''}>⚠️ 锁定预警 Fijar aviso</option>
+                <option value="blacklist" ${c.manualTier === 'blacklist' ? 'selected' : ''}>🚫 锁定高风险 Fijar riesgo</option>
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function exportData() {
+      if (!isReady()) { say('数据还没有加载完，请稍等几秒再导出。\nLos datos aún se están cargando. Espera unos segundos.'); return; }
+      const data = JSON.stringify({ bookings: getBookings(), customers: getCustomers() }, null, 2);
+      const downloads = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+      if (!downloads) { say('当前打开方式不支持导出文件。\nAquí no se pueden exportar archivos.'); return; }
+      try { await downloads.save({ filename: `sapporo-backup-${getTodayStr()}.json`, data }); }
+      catch (e) { say('备份没有保存。需要的话请再点一次“导出备份”。\nLa copia no se ha guardado. Pulsa “Exportar” otra vez si la necesitas.'); }
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.bookings) && data.customers && typeof data.customers === 'object') {
+            if (canWrite() && await ask(`确定导入备份吗？共 ${data.bookings.length} 条订座记录、${Object.keys(data.customers).length} 位客户档案（将覆盖当前数据）。\n¿Importar la copia? ${data.bookings.length} reservas y ${Object.keys(data.customers).length} clientes. Sustituirá los datos actuales.`)) {
+              saveBookings(data.bookings);
+              saveCustomers(data.customers);
+              renderCrmList();
+              renderBookings();
+              say('✅ 备份已导入。\nCopia importada.');
+            }
+          } else {
+            say('❌ 备份文件格式不正确，请选择本系统导出的 JSON 文件。\nFormato incorrecto. Elige un archivo JSON exportado desde aquí.');
+          }
+        } catch (err) {
+          say('❌ 读取文件失败，请确认是有效的 JSON 备份文件。\nNo se pudo leer el archivo. Comprueba que sea una copia JSON válida.');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    async function clearDemoData() {
+      if (!canWrite()) return;
+      if (!await ask('确定删除全部订餐和客户档案吗？删除后无法恢复，建议先导出备份。\n¿Borrar todas las reservas y clientes? No se puede deshacer. Exporta antes una copia.')) return;
+      saveBookings([]);
+      saveCustomers({});
+      closeCrmModal();
+      renderBookings();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // 页面更新时，保留正在填写的内容
+    const KEEP = ['datePicker', 'searchInput', 'editBookingId', 'formDate', 'formTime', 'formGuests', 'formName', 'formPhone', 'formNotes'];
+    function start(kept) {
+      goToday();
+      if (kept && kept.v) {
+        KEEP.forEach(id => { if (kept.v[id] != null) document.getElementById(id).value = kept.v[id]; });
+        document.getElementById('modalTitle').textContent = kept.v.editBookingId ? '修改订餐 · Editar reserva' : '新增订餐 · Nueva reserva';
+        if (kept.open) document.getElementById('bookingModal').classList.add('open');
+        renderBookings();
+      }
+    }
+    const hot = window.claude && window.claude.hot;
+    if (hot && hot.snapshot) hot.snapshot(() => ({
+      open: document.getElementById('bookingModal').classList.contains('open'),
+      v: Object.fromEntries(KEEP.map(id => [id, document.getElementById(id).value]))
+    }));
+    if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+    connect();
+    document.getElementById('noJsWarn').style.display = 'none';
+  </script>
+</body>
+</html>
